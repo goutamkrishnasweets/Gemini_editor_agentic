@@ -321,6 +321,32 @@ def synthesize_editing_plan(
         extra_inputs["bgm"] = selected_bgm_path
         logger.info(f"🎵 [STEP 06 AUDIO PROPAGATION] Wired audio track into extra_inputs: {os.path.basename(selected_bgm_path)}")
 
+    # Primary Open Creative Gemini Director (active by default; set ENABLE_GEMINI_DIRECTOR=false to bypass)
+    director_enabled = (
+        os.getenv("DISABLE_GEMINI_DIRECTOR", "").strip().lower() not in ("1", "true", "yes", "on")
+        and os.getenv("ENABLE_GEMINI_DIRECTOR", "true").strip().lower() not in ("0", "false", "no", "off")
+    )
+    if director_enabled:
+        try:
+            from Gemini_Modules.gemini_director import GeminiDirector
+            logger.info("🎬 [STEP 06 DIRECTOR] Running Primary GeminiDirector (Python/OpenCV compute + open FFmpeg)...")
+            director_res = GeminiDirector(api_key=api_key).direct_and_render(
+                video_path=video_path,
+                output_path=output_path,
+                bgm_path=selected_bgm_path,
+                forensic_context=forensic_context,
+                micro_shots=micro_shots,
+                target_duration=target_duration,
+                user_directive=user_edit_directive,
+                extra_inputs=extra_inputs,
+            )
+            if director_res and director_res.get("status") == "EXECUTED" and os.path.exists(output_path):
+                logger.info(f"✓ [STEP 06 DIRECTOR SUCCESS] Concept: {director_res.get('creative_concept', '')[:80]}")
+                return director_res
+            logger.warning(f"⚠️ [STEP 06 DIRECTOR] Falling back to legacy synthesis: {(director_res or {}).get('error', '')}")
+        except Exception as _dir_err:
+            logger.warning(f"⚠️ [STEP 06 DIRECTOR] Exception caught, falling back smoothly: {_dir_err}")
+
     try:
         synthesis_result = engine.run_full_pipeline(
             user_request=user_req,

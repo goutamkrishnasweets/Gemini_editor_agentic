@@ -259,6 +259,45 @@ class TelegramSessionManager:
             self._save_sessions()
             logger.info(f"💾 [SESSION] Linked processed_file_id to session {sess.get('session_id')}")
 
+    def update_clean_video_file_id(self, session_id_or_clip_id: str, wm_clean_file_id: str):
+        """Links/refreshes wm_clean_file_id on active session. Skips save if unchanged."""
+        if not wm_clean_file_id:
+            return
+        sess = self.get_session(session_id_or_clip_id)
+        if sess:
+            if sess.get("wm_clean_file_id") == wm_clean_file_id:
+                logger.debug(f"[SESSION] wm_clean_file_id unchanged for {sess.get('session_id')} — skipping redundant save.")
+                return
+            sess["wm_clean_file_id"] = wm_clean_file_id
+            sess["updated_at"] = time.time()
+            self._save_sessions()
+            logger.info(f"💾 [SESSION] Refreshed wm_clean_file_id on session {sess.get('session_id')}")
+
+    def update_workflow_state(
+        self,
+        session_id_or_clip_id: str,
+        artifacts: Optional[Dict[str, Any]] = None,
+        pending_steps: Optional[List[Dict[str, Any]]] = None,
+    ) -> bool:
+        """Stores workflow artifact paths/IDs and deferred PENDING steps on the active session."""
+        sess = self.get_session(session_id_or_clip_id)
+        if not sess:
+            return False
+        if artifacts is not None:
+            sess["workflow_artifacts"] = dict(artifacts)
+            if artifacts.get("raw_video_file_id"):
+                sess["raw_video_file_id"] = artifacts["raw_video_file_id"]
+            if artifacts.get("wm_clean_file_id"):
+                sess["wm_clean_file_id"] = artifacts["wm_clean_file_id"]
+            if artifacts.get("processed_file_id"):
+                sess["processed_file_id"] = artifacts["processed_file_id"]
+                sess["master_file_id"] = artifacts["processed_file_id"]
+        if pending_steps is not None:
+            sess["pending_steps"] = list(pending_steps)
+        sess["updated_at"] = time.time()
+        self._save_sessions()
+        return True
+
 
     def update_message_id(self, session_id: str, message_id: int):
         """Links Telegram message ID to session."""
