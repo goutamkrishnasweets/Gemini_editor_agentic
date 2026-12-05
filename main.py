@@ -5318,7 +5318,8 @@ def start_telegram_bot_service():
                         is_night = (total_mins >= 1222 or total_mins < 255)
                         is_midday = (502 <= total_mins < 975)
 
-                        is_scheduled_auto = bool(os.getenv("GITHUB_CRON") or os.getenv("DISPATCH_MODE") == "auto")
+                        # Only enforce cron window ceilings on scheduled cron triggers; manual workflow_dispatch runs freely until MAX_RUN_HOURS
+                        is_scheduled_auto = (os.getenv("GITHUB_EVENT_NAME") == "schedule") or bool(os.getenv("GITHUB_CRON"))
                         if is_scheduled_auto and (is_night or is_midday):
                             logger.info(f"🛑 [CI WINDOW GUARD] IST time {cur_hour:02d}:{cur_min:02d} is outside active schedule window (04:20-08:20 AM/PM IST). Gracefully shutting down...")
                             os._exit(0)

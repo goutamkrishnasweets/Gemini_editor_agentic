@@ -50,6 +50,22 @@ def test_midday_gap_blocked():
     assert reason == "MIDDAY_QUIET_ZONE"
 
 
+def should_stop_ci_worker(event_name: str, github_cron: str, total_mins: int) -> bool:
+    """Mirrors _ci_auto_stop_worker's schedule guard: manual workflow_dispatch runs never stop on schedule boundaries."""
+    is_scheduled_auto = (event_name == "schedule") or bool(github_cron)
+    allowed, _ = check_ist_execution_window(total_mins)
+    return is_scheduled_auto and not allowed
+
+
+def test_manual_dispatch_not_killed_outside_schedule_window():
+    # Even at 08:22 AM (502 mins) or midnight (30 mins), manual workflow_dispatch must NOT be killed by schedule guard
+    assert not should_stop_ci_worker("workflow_dispatch", "", 502)
+    assert not should_stop_ci_worker("workflow_dispatch", "", 30)
+    # Scheduled cron runs ARE still stopped in quiet zones
+    assert should_stop_ci_worker("schedule", "50 22 * * *", 502)
+    assert should_stop_ci_worker("schedule", "50 10 * * *", 30)
+
+
 def test_active_scheduled_windows_allowed():
     # Morning trigger: 04:20 AM IST (260 mins)
     allowed, reason = check_ist_execution_window(260)

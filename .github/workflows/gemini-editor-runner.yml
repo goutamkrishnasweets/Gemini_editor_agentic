@@ -68,16 +68,16 @@ jobs:
           TOTAL_MINS=$(( 10#$CURRENT_HOUR * 60 + 10#$CURRENT_MIN ))
           echo "🕒 Current IST time: ${CURRENT_HOUR}:${CURRENT_MIN} (${TOTAL_MINS} mins from midnight)"
 
-          # Window 1: Morning 04:20 AM IST (260 mins). Allowed start range: 04:15 AM (255m) - 05:45 AM (345m)
-          # Window 2: Afternoon 04:20 PM IST (980 mins). Allowed start range: 04:15 PM (975m) - 05:45 PM (1065m)
-          if [ "$TOTAL_MINS" -ge 255 ] && [ "$TOTAL_MINS" -le 345 ]; then
+          # Window 1: Morning 04:20 AM - 08:20 AM IST. Allow start up to 07:50 AM (470m) so delayed crons still run.
+          # Window 2: Evening 04:20 PM - 08:20 PM IST. Allow start up to 07:50 PM (1190m) so delayed crons (e.g. 6:24 PM) still run.
+          if [ "$TOTAL_MINS" -ge 255 ] && [ "$TOTAL_MINS" -le 470 ]; then
             echo "✅ Morning window matched (04:20 AM - 08:20 AM IST)."
             echo "allow_run=true" >> "$GITHUB_OUTPUT"
-          elif [ "$TOTAL_MINS" -ge 975 ] && [ "$TOTAL_MINS" -le 1065 ]; then
+          elif [ "$TOTAL_MINS" -ge 975 ] && [ "$TOTAL_MINS" -le 1190 ]; then
             echo "✅ Evening window matched (04:20 PM - 08:20 PM IST)."
             echo "allow_run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "🛑 [WINDOW GUARD] Current IST time (${CURRENT_HOUR}:${CURRENT_MIN}) is outside the approved 04:20 AM / 04:20 PM schedule windows."
+            echo "🛑 [WINDOW GUARD] Current IST time (${CURRENT_HOUR}:${CURRENT_MIN}) is outside the approved 04:20 AM - 08:20 AM / 04:20 PM - 08:20 PM windows."
             echo "🛑 Aborting execution immediately to prevent night or out-of-schedule execution."
             echo "allow_run=false" >> "$GITHUB_OUTPUT"
           fi
@@ -89,6 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TZ: "Asia/Kolkata"
+      GITHUB_EVENT_NAME: ${{ github.event_name }}
       GITHUB_CRON: ${{ github.event.schedule }}
       DISPATCH_MODE: ${{ github.event.inputs.mode || 'auto' }}
       MAX_RUN_HOURS: "3.95"
